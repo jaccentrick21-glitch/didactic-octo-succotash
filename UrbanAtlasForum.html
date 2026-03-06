@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Community Archive</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323:wght@400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #1a1a2e;
+  --screen-bg: #8bac0f;
+  --screen-dark: #306230;
+  --screen-mid: #8bac0f;
+  --screen-light: #9bbc0f;
+  --screen-lightest: #e0f8d0;
+  --pixel-white: #e0f8d0;
+  --pixel-black: #0f380f;
+  --red: #e63946;
+  --gold: #f4c430;
+  --blue-btn: #3a86ff;
+  --gba-body: #8B6BE6;
+  --gba-dark: #5a3fa0;
+  --gba-light: #b89cf0;
+  --font-pixel: 'Press Start 2P', monospace;
+  --font-vt: 'VT323', monospace;
+  --shadow-pixel: 4px 4px 0px #0f380f;
+  --border-pixel: 3px solid #0f380f;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; image-rendering: pixelated; }
+
+body {
+  font-family: var(--font-vt);
+  background: #0f0f1a;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(139,107,230,0.05) 32px),
+    repeating-linear-gradient(90deg, transparent, transparent 31px, rgba(139,107,230,0.05) 32px);
+}
+
+/* ─── SCANLINES overlay ─── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    rgba(0,0,0,0.08) 3px,
+    rgba(0,0,0,0.08) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ─── PIXEL BORDER MIXIN ─── */
+.pixel-box {
+  border: 3px solid var(--pixel-black);
+  box-shadow: 4px 4px 0 var(--pixel-black);
+}
+.pixel-box-inner {
+  border: 2px solid var(--pixel-black);
+  box-shadow: 2px 2px 0 var(--pixel-black);
+}
+
+/* ─── HEADER ─── */
+header {
+  background: var(--gba-body);
+  border-bottom: 4px solid var(--pixel-black);
+  padding: 0 1.5rem;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 4px 0 var(--pixel-black);
+}
+
+.logo {
+  font-family: var(--font-pixel);
+  font-size: 0.7rem;
+  color: var(--pixel-white);
+  text-shadow: 2px 2px 0 var(--pixel-black);
+  letter-spacing: 1px;
+}
+.logo span { color: var(--gold); }
+
+.header-right { display: flex; align-items: center; gap: 0.75rem; }
+
+.live-badge {
+  font-family: var(--font-pixel);
+  font-size: 0.45rem;
+  color: var(--gold);
+  display: flex; align-items: center; gap: 4px;
+  text-shadow: 1px 1px 0 var(--pixel-black);
+}
+.live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--gold);
+  animation: blink 1s step-end infinite;
+  border: 1px solid var(--pixel-black);
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+.user-pill {
+  background: var(--gba-dark);
+  border: 2px solid var(--pixel-black);
+  box-shadow: 2px 2px 0 var(--pixel-black);
+  color: var(--pixel-white);
+  font-family: var(--font-pixel);
+  font-size: 0.4rem;
+  padding: 5px 10px;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 5px;
+  transition: transform 0.1s;
+}
+.user-pill:hover { transform: translate(-1px,-1px); box-shadow: 3px 3px 0 var(--pixel-black); }
+.user-pill:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--pixel-black); }
+.user-pill .dot { width: 6px; height: 6px; background: #6ee7bc; border: 1px solid var(--pixel-black); }
+.admin-badge {
+  background: var(--gold);
+  color: var(--pixel-black);
+  font-family: var(--font-pixel);
+  font-size: 0.35rem;
+  padding: 2px 5px;
+  border: 1px solid var(--pixel-black);
+  box-shadow: 1px 1px 0 var(--pixel-black);
+  display: none;
+}
+
+/* ─── MODAL OVERLAY ─── */
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 500;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.active { display: flex; }
+
+/* ─── SCREEN PANEL (dialog box style) ─── */
+.screen-panel {
+  background: var(--screen-lightest);
+  border: 4px solid var(--pixel-black);
+  box-shadow: 6px 6px 0 var(--pixel-black), inset 0 0 0 2px var(--screen-light);
+  padding: 0;
+  width: 100%;
+  max-width: 340px;
+  animation: slideUp 0.15s steps(4);
+  position: relative;
+  overflow: hidden;
+}
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.screen-titlebar {
+  background: var(--screen-dark);
+  padding: 8px 14px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.screen-titlebar h2 {
+  font-family: var(--font-pixel);
+  font-size: 0.55rem;
+  color: var(--pixel-white);
+  text-shadow: 1px 1px 0 var(--pixel-black);
+}
+.screen-titlebar .corner-deco { color: var(--screen-light); font-family: var(--font-pixel); font-size: 0.55rem; }
+
+.screen-body { padding: 1.25rem; }
+.screen-body p {
+  font-family: var(--font-pixel);
+  font-size: 0.42rem;
+  color: var(--pixel-black);
+  line-height: 1.8;
+  margin-bottom: 1rem;
+  border: 2px solid var(--screen-dark);
+  padding: 8px;
+  background: var(--screen-mid);
+  color: var(--pixel-white);
+}
+
+/* Tabs in modal */
+.tab-row {
+  display: flex;
+  gap: 0;
+  margin-bottom: 1rem;
+  border: 2px solid var(--pixel-black);
+}
+.tab-btn {
+  flex: 1;
+  padding: 7px;
+  font-family: var(--font-pixel);
+  font-size: 0.45rem;
+  background: var(--screen-mid);
+  color: var(--pixel-black);
+  border: none;
+  cursor: pointer;
+  border-right: 2px solid var(--pixel-black);
+  transition: background 0.1s;
+}
+.tab-btn:last-child { border-right: none; }
+.tab-btn.active {
+  background: var(--screen-dark);
+  color: var(--pixel-white);
+}
+.tab-btn:hover:not(.active) { background: var(--screen-light); }
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* Inputs */
+.px-input {
+  width: 100%;
+  border: 2px solid var(--pixel-black);
+  box-shadow: 2px 2px 0 var(--pixel-black);
+  padding: 8px 10px;
+  font-family: var(--font-pixel);
+  font-size: 0.5rem;
+  color: var(--pixel-black);
+  background: var(--pixel-white);
+  outline: none;
+  margin-bottom: 0.6rem;
+  display: block;
+}
+.px-input:focus { background: #fff; border-color: var(--screen-dark); }
+.px-input::placeholder { color: #888; font-size: 0.42rem; }
+
+.px-label {
+  font-family: var(--font-pixel);
+  font-size: 0.4rem;
+  color: var(--pixel-black);
+  margin-bottom: 4px;
+  display: block;
+}
+
+/* Buttons */
+.px-btn {
+  font-family: var(--font-pixel);
+  font-size: 0.5rem;
+  padding: 8px 16px;
+  border: 2px solid var(--pixel-black);
+  box-shadow: 3px 3px 0 var(--pixel-black);
+  cursor: pointer;
+  transition: all 0.08s;
+  display: inline-block;
+  text-align: center;
+}
+.px-btn:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--pixel-black); }
+.px-btn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--pixel-black); }
+.px-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: 3px 3px 0 var(--pixel-black); }
+
+.px-btn-green { background: var(--screen-dark); color: var(--pixel-white); width: 100%; margin-top: 0.5rem; }
+.px-btn-blue { background: var(--blue-btn); color: #fff; }
+.px-btn-red { background: var(--red); color: #fff; }
+.px-btn-gold { background: var(--gold); color: var(--pixel-black); }
+.px-btn-gray { background: #888; color: #fff; font-size: 0.38rem; padding: 5px 10px; }
+
+.btn-row { display: flex; gap: 8px; margin-top: 0.5rem; }
+.btn-row .px-btn { flex: 1; }
+
+.error-msg {
+  font-family: var(--font-pixel);
+  font-size: 0.38rem;
+  color: var(--red);
+  background: #ffe0e0;
+  border: 2px solid var(--red);
+  padding: 6px 8px;
+  margin-top: 0.4rem;
+  display: none;
+}
+.error-msg.show { display: block; }
+
+/* ─── MAIN CONTAINER ─── */
+.container { max-width: 700px; margin: 0 auto; padding: 1.5rem 1rem; }
+
+/* ─── COMPOSE BOX ─── */
+.compose-box {
+  background: var(--screen-lightest);
+  border: 3px solid var(--pixel-black);
+  box-shadow: 4px 4px 0 var(--pixel-black);
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+}
+.compose-titlebar {
+  background: var(--screen-dark);
+  padding: 6px 12px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.compose-titlebar span {
+  font-family: var(--font-pixel);
+  font-size: 0.45rem;
+  color: var(--pixel-white);
+}
+.compose-body { padding: 1rem; }
+.compose-textarea {
+  width: 100%;
+  min-height: 80px;
+  resize: none;
+  border: 2px solid var(--pixel-black);
+  box-shadow: inset 2px 2px 0 rgba(0,0,0,0.15);
+  padding: 8px;
+  font-family: var(--font-vt);
+  font-size: 1.1rem;
+  color: var(--pixel-black);
+  background: var(--screen-light);
+  outline: none;
+  line-height: 1.4;
+  margin-bottom: 0.75rem;
+}
+.compose-textarea:focus { background: var(--screen-lightest); }
+.compose-footer { display: flex; justify-content: space-between; align-items: center; }
+.posting-as {
+  font-family: var(--font-pixel);
+  font-size: 0.38rem;
+  color: var(--pixel-black);
+}
+.posting-as span { color: var(--screen-dark); font-size: 0.42rem; }
+
+/* ─── FEED HEADER ─── */
+.view-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 1rem;
+  border-bottom: 3px solid var(--pixel-black);
+  padding-bottom: 0.6rem;
+}
+.view-bar h2 {
+  font-family: var(--font-pixel);
+  font-size: 0.55rem;
+  color: var(--pixel-white);
+  text-shadow: 2px 2px 0 var(--pixel-black);
+}
+.filter-row { display: flex; gap: 6px; }
+
+/* ─── POST CARDS ─── */
+.posts { display: flex; flex-direction: column; gap: 1rem; }
+
+.post-card {
+  background: var(--screen-lightest);
+  border: 3px solid var(--pixel-black);
+  box-shadow: 4px 4px 0 var(--pixel-black);
+  overflow: hidden;
+  animation: slideIn 0.2s steps(3);
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.post-card:hover { transform: translate(-2px,-2px); box-shadow: 6px 6px 0 var(--pixel-black); }
+
+@keyframes slideIn {
+  from { transform: translateX(-8px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.post-header {
+  background: var(--screen-dark);
+  padding: 6px 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.post-avatar {
+  width: 28px; height: 28px;
+  border: 2px solid var(--pixel-black);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-pixel);
+  font-size: 0.45rem;
+  color: var(--pixel-white);
+  flex-shrink: 0;
+}
+.post-username {
+  font-family: var(--font-pixel);
+  font-size: 0.5rem;
+  color: var(--pixel-white);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.post-username:hover { color: var(--gold); }
+.post-timestamp {
+  font-family: var(--font-pixel);
+  font-size: 0.38rem;
+  color: var(--screen-light);
+  margin-left: auto;
+}
+.post-body-wrap { padding: 10px 12px; }
+.post-body {
+  font-family: var(--font-vt);
+  font-size: 1.15rem;
+  color: var(--pixel-black);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.post-footer {
+  background: var(--screen-mid);
+  padding: 5px 10px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-top: 2px solid var(--pixel-black);
+}
+.post-actions { display: flex; gap: 5px; }
+
+/* Warning chip */
+.warn-chip {
+  font-family: var(--font-pixel);
+  font-size: 0.35rem;
+  padding: 3px 6px;
+  background: var(--red);
+  color: #fff;
+  border: 1px solid var(--pixel-black);
+  display: none;
+  align-items: center; gap: 3px;
+}
+
+/* ─── LOADING / EMPTY ─── */
+.loading {
+  text-align: center; padding: 3rem 1rem;
+  color: var(--pixel-white);
+  font-family: var(--font-pixel);
+  font-size: 0.5rem;
+  display: flex; flex-direction: column; align-items: center; gap: 1rem;
+}
+.sprite-loader {
+  width: 32px; height: 32px;
+  background: var(--screen-dark);
+  border: 2px solid var(--pixel-black);
+  animation: bounce 0.5s steps(2) infinite;
+  position: relative;
+}
+.sprite-loader::after {
+  content: '';
+  position: absolute; top: 4px; left: 4px;
+  width: 8px; height: 8px;
+  background: var(--pixel-white);
+  border: 1px solid var(--pixel-black);
+  animation: walk 0.4s steps(2) infinite;
+}
+@keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes walk { 0%,100% { left: 4px; } 50% { left: 16px; } }
+
+.empty-state {
+  text-align: center; padding: 3rem 1rem;
+  font-family: var(--font-pixel);
+  font-size: 0.45rem;
+  color: var(--pixel-white);
+}
+.empty-icon { font-size: 2rem; margin-bottom: 0.5rem; display: block; }
+
+/* ─── DIALOG BOX (bottom notification) ─── */
+.dialog-box {
+  position: fixed; bottom: 1.5rem; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--screen-lightest);
+  border: 3px solid var(--pixel-black);
+  box-shadow: 4px 4px 0 var(--pixel-black);
+  padding: 12px 16px;
+  font-family: var(--font-pixel);
+  font-size: 0.45rem;
+  color: var(--pixel-black);
+  max-width: 280px;
+  text-align: center;
+  z-index: 800;
+  transition: transform 0.2s steps(4);
+  line-height: 1.8;
+}
+.dialog-box.show { transform: translateX(-50%) translateY(0); }
+
+/* ─── WARN MODAL ─── */
+#warnModal .screen-panel { max-width: 300px; }
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--pixel-black); }
+::-webkit-scrollbar-thumb { background: var(--screen-dark); border: 1px solid var(--pixel-black); }
+
+/* ─── RETRO CORNER DECORATIONS ─── */
+.corner-tl, .corner-tr, .corner-bl, .corner-br {
+  position: absolute;
+  width: 10px; height: 10px;
+  border: 2px solid var(--screen-dark);
+}
+.corner-tl { top: 2px; left: 2px; border-right: none; border-bottom: none; }
+.corner-tr { top: 2px; right: 2px; border-left: none; border-bottom: none; }
+.corner-bl { bottom: 2px; left: 2px; border-right: none; border-top: none; }
+.corner-br { bottom: 2px; right: 2px; border-left: none; border-top: none; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════ AUTH MODAL ═══════════════════════ -->
+<div class="modal-overlay active" id="authModal">
+  <div class="screen-panel">
+    <div class="corner-tl"></div><div class="corner-tr"></div><div class="corner-bl"></div><div class="corner-br"></div>
+    <div class="screen-titlebar">
+      <h2>▶ COMMUNITY ARCHIVE</h2>
+      <span class="corner-deco">v1.2</span>
+    </div>
+    <div class="screen-body">
+      <p>▶ WELCOME TRAINER!<br>SELECT YOUR ACTION...</p>
+
+      <div class="tab-row">
+        <button class="tab-btn active" onclick="switchTab('login')">LOG IN</button>
+        <button class="tab-btn" onclick="switchTab('signup')">SIGN UP</button>
+        <button class="tab-btn" onclick="switchTab('admin')">ADMIN</button>
+      </div>
+
+      <!-- FIREBASE RULES NOTICE -->
+      <div id="dbRulesNotice" style="background:#fff3cd;border:2px solid #b8860b;padding:6px 8px;margin-bottom:0.75rem;font-family:var(--font-pixel);font-size:0.32rem;color:#5a3e00;line-height:2;display:none">      <!-- LOGIN TAB -->#10;              <!-- LOGIN TAB -->#9888; FIREBASE BLOCKED!<br>GO TO: REALTIME DB      <!-- LOGIN TAB -->#8594;RULES      <!-- LOGIN TAB -->#8594;SET:<br>      <!-- LOGIN TAB -->#123;".read":"true",".write":"true"      <!-- LOGIN TAB -->#125;
+      </div>
+      <!-- DEBUG LOG -->
+      <div id="debugLogWrap" style="display:none;margin-bottom:0.5rem"><div id="debugLog" style="background:#0f0f0f;color:#6ee7bc;font-family:monospace;font-size:9px;padding:6px;max-height:60px;overflow-y:auto;border:1px solid #333;line-height:1.5"></div></div>
+      <button onclick="var w=document.getElementById('debugLogWrap');w.style.display=w.style.display==='none'?'block':'none'" style="font-family:var(--font-pixel);font-size:0.3rem;background:none;border:1px solid #aaa;color:#888;padding:2px 6px;cursor:pointer;margin-bottom:8px">DEBUG LOG</button>
+
+      <!-- LOGIN TAB -->
+      <div class="tab-content active" id="tab-login">
+        <label class="px-label">▷ USERNAME</label>
+        <input class="px-input" id="loginUser" placeholder="Enter username..." maxlength="24" autocomplete="off" />
+        <label class="px-label">▷ PASSWORD</label>
+        <input class="px-input" type="password" id="loginPass" placeholder="Enter password..." autocomplete="off" />
+        <div class="error-msg" id="loginError">! WRONG USERNAME OR PASSWORD</div>
+        <button class="px-btn px-btn-green" onclick="doLogin()">▶ ENTER ARCHIVE</button>
+      </div>
+
+      <!-- SIGNUP TAB -->
+      <div class="tab-content" id="tab-signup">
+        <label class="px-label">▷ USERNAME</label>
+        <input class="px-input" id="signupUser" placeholder="Choose username..." maxlength="24" autocomplete="off" />
+        <label class="px-label">▷ PASSWORD</label>
+        <input class="px-input" type="password" id="signupPass" placeholder="Choose password..." autocomplete="off" />
+        <label class="px-label">▷ CONFIRM PASSWORD</label>
+        <input class="px-input" type="password" id="signupConfirm" placeholder="Repeat password..." autocomplete="off" />
+        <div class="error-msg" id="signupError">! ERROR</div>
+        <button class="px-btn px-btn-green" onclick="doSignup()">▶ CREATE ACCOUNT</button>
+      </div>
+
+      <!-- ADMIN TAB -->
+      <div class="tab-content" id="tab-admin">
+        <p style="font-size:0.38rem">▶ RESTRICTED AREA.<br>ADMIN CREDENTIALS REQUIRED.</p>
+        <div id="adminStep1">
+          <label class="px-label">▷ ADMIN PASSWORD</label>
+          <input class="px-input" type="password" id="adminPass" placeholder="Enter admin code..." autocomplete="off" />
+          <div class="error-msg" id="adminPassError">! INVALID ADMIN CODE</div>
+          <button class="px-btn px-btn-gold" onclick="doAdminPass()">▶ VERIFY</button>
+        </div>
+        <div id="adminStep2" style="display:none">
+          <label class="px-label">▷ ADMIN USERNAME</label>
+          <input class="px-input" id="adminUser" placeholder="Admin name..." maxlength="24" autocomplete="off" />
+          <div class="error-msg" id="adminUserError">! ENTER A USERNAME</div>
+          <button class="px-btn px-btn-gold" onclick="doAdminLogin()">▶ LOGIN AS ADMIN</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ WARN MODAL ═══════════════════════ -->
+<div class="modal-overlay" id="warnModal">
+  <div class="screen-panel" id="warnModalInner">
+    <div class="corner-tl"></div><div class="corner-tr"></div><div class="corner-bl"></div><div class="corner-br"></div>
+    <div class="screen-titlebar">
+      <h2>⚠ ISSUE WARNING</h2>
+    </div>
+    <div class="screen-body">
+      <p id="warnTargetInfo">TARGET: ---</p>
+      <label class="px-label">▷ WARNING REASON</label>
+      <input class="px-input" id="warnReason" placeholder="Reason for warning..." maxlength="100" />
+      <div class="btn-row">
+        <button class="px-btn px-btn-red" onclick="doWarn()">▶ ISSUE WARN</button>
+        <button class="px-btn px-btn-gray" onclick="closeWarnModal()">✕ CANCEL</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ HEADER ═══════════════════════ -->
+<header>
+  <div class="logo">COMMUNITY <span>ARCHIVE</span></div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+    <div class="admin-badge" id="adminBadge">★ ADMIN</div>
+    <div class="user-pill" onclick="doLogout()">
+      <div class="dot"></div>
+      <span id="headerUsername">---</span>
+      <span style="opacity:0.6">· EXIT</span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════ MAIN ═══════════════════════ -->
+<div class="container">
+
+  <!-- Compose -->
+  <div class="compose-box">
+    <div class="compose-titlebar">
+      <span>▶ NEW POST</span>
+      <span id="charCount" style="font-family:var(--font-pixel);font-size:0.38rem;color:var(--screen-light)">0/280</span>
+    </div>
+    <div class="compose-body">
+      <textarea class="compose-textarea" id="postInput" placeholder="What's on your mind, Trainer?..." maxlength="280"></textarea>
+      <div class="compose-footer">
+        <div class="posting-as">POSTING AS <span id="composeUsername">---</span></div>
+        <button class="px-btn px-btn-green" id="postBtn" onclick="doSubmit()" style="font-size:0.45rem;padding:7px 14px">POST ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feed header -->
+  <div class="view-bar">
+    <h2 id="feedTitle">▶ ALL POSTS</h2>
+    <div class="filter-row">
+      <button class="px-btn px-btn-blue" id="myPostsBtn" onclick="doToggleMine()" style="font-size:0.38rem;padding:5px 10px">MY POSTS</button>
+      <button class="px-btn px-btn-gray" id="clearFilterBtn" onclick="doClearFilter()" style="display:none;font-size:0.38rem;padding:5px 10px">◀ ALL</button>
+    </div>
+  </div>
+
+  <!-- Posts -->
+  <div class="posts" id="postsContainer">
+    <div class="loading">
+      <div class="sprite-loader"></div>
+      <span>LOADING DATA...</span>
+    </div>
+  </div>
+</div>
+
+<!-- Dialog notification -->
+<div class="dialog-box" id="dialogBox"></div>
+
+<!-- No external SDK - using XHR REST API -->
+
+<script>
+// ══════════════════════════════════════════════════
+// LOCAL STORAGE ENGINE — no network needed
+// ══════════════════════════════════════════════════
+
+function lsGet(key, fallback) {
+  try { var v = localStorage.getItem(key); return v !== null ? JSON.parse(v) : fallback; }
+  catch(e) { return fallback; }
+}
+function lsSet(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); return true; }
+  catch(e) { return false; }
+}
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+}
+
+// ─── DATA HELPERS ───
+function getUsers()  { return lsGet('ca_users', {}); }
+function getPosts()  { return lsGet('ca_posts', {}); }
+function saveUsers(u){ lsSet('ca_users', u); }
+function savePosts(p){ lsSet('ca_posts', p); }
+
+var ADMIN_PASSWORD = "AdminUnlock8126";
+var MAX_WARNINGS   = 3;
+var currentUser    = null;
+var isAdmin        = false;
+var filterUser     = null;
+var allPosts       = [];
+
+// ─── DEBUG ───
+function dbLog(msg) {
+  console.log("[Archive] " + msg);
+  var box = document.getElementById("debugLog");
+  if (!box) return;
+  var d = document.createElement("div");
+  d.textContent = "▶ " + msg;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+function showError(el, msg) { el.textContent = msg; el.classList.add("show"); }
+
+// ─── TABS ───
+function switchTab(tab) {
+  ["login","signup","admin"].forEach(function(t) {
+    document.getElementById("tab-"+t).classList.toggle("active", t===tab);
+  });
+  document.querySelectorAll(".tab-btn").forEach(function(b,i) {
+    b.classList.toggle("active", ["login","signup","admin"][i]===tab);
+  });
+}
+
+// ─── SAFE KEY ───
+function safeKey(u) { return u.toLowerCase().replace(/[^a-z0-9_]/g,"_"); }
+
+// ─── SIGN UP ───
+function doSignup() {
+  var user = document.getElementById("signupUser").value.trim();
+  var pass = document.getElementById("signupPass").value;
+  var conf = document.getElementById("signupConfirm").value;
+  var err  = document.getElementById("signupError");
+  err.classList.remove("show");
+
+  if (!user)           { showError(err,"! ENTER A USERNAME"); return; }
+  if (user.length < 3) { showError(err,"! USERNAME TOO SHORT"); return; }
+  if (!/^[a-zA-Z0-9_]+$/.test(user)) { showError(err,"! LETTERS/NUMBERS/_ ONLY"); return; }
+  if (!pass || pass.length < 4) { showError(err,"! PASSWORD MIN 4 CHARS"); return; }
+  if (pass !== conf)   { showError(err,"! PASSWORDS DO NOT MATCH"); return; }
+
+  var key   = safeKey(user);
+  var users = getUsers();
+  dbLog("Signup check: " + key);
+
+  if (users[key]) { showError(err,"! USERNAME ALREADY TAKEN"); return; }
+
+  users[key] = { username: user, password: pass, warnings: 0, banned: false };
+  saveUsers(users);
+  dbLog("Account created: " + key);
+  enterApp(user, false);
+}
+
+// ─── LOGIN ───
+function doLogin() {
+  var user = document.getElementById("loginUser").value.trim();
+  var pass = document.getElementById("loginPass").value;
+  var err  = document.getElementById("loginError");
+  err.classList.remove("show");
+
+  if (!user||!pass) { showError(err,"! FILL IN ALL FIELDS"); return; }
+
+  var key   = safeKey(user);
+  var users = getUsers();
+  var data  = users[key];
+  dbLog("Login check: " + key + " found=" + !!data);
+
+  if (!data)               { showError(err,"! ACCOUNT NOT FOUND"); return; }
+  if (data.banned)         { showError(err,"! ACCOUNT BANNED (3 WARNINGS)"); return; }
+  if (data.password!==pass){ showError(err,"! WRONG PASSWORD"); return; }
+
+  enterApp(data.username, false);
+}
+
+// ─── ADMIN ───
+function doAdminPass() {
+  var pass = document.getElementById("adminPass").value;
+  var err  = document.getElementById("adminPassError");
+  if (pass !== ADMIN_PASSWORD) { showError(err,"! INVALID ADMIN CODE"); return; }
+  err.classList.remove("show");
+  document.getElementById("adminStep1").style.display = "none";
+  document.getElementById("adminStep2").style.display = "block";
+}
+function doAdminLogin() {
+  var user = document.getElementById("adminUser").value.trim();
+  var err  = document.getElementById("adminUserError");
+  if (!user) { showError(err,"! ENTER A USERNAME"); return; }
+  enterApp(user, true);
+}
+
+// ─── ENTER / LOGOUT ───
+function enterApp(username, admin) {
+  currentUser = username; isAdmin = admin;
+  document.getElementById("authModal").classList.remove("active");
+  document.getElementById("headerUsername").textContent = username;
+  document.getElementById("composeUsername").textContent = username;
+  if (admin) document.getElementById("adminBadge").style.display = "inline-block";
+  showDialog("▶ WELCOME " + username.toUpperCase() + (admin?" [ADMIN]":"") + "!");
+  loadPosts();
+}
+function doLogout() {
+  currentUser = null; isAdmin = false; filterUser = null;
+  document.getElementById("authModal").classList.add("active");
+  document.getElementById("adminBadge").style.display = "none";
+  document.getElementById("headerUsername").textContent = "---";
+  document.getElementById("feedTitle").textContent = "▶ ALL POSTS";
+  document.getElementById("clearFilterBtn").style.display = "none";
+  document.getElementById("myPostsBtn").classList.remove("active");
+  document.getElementById("adminStep1").style.display = "block";
+  document.getElementById("adminStep2").style.display = "none";
+  document.getElementById("adminPass").value = "";
+  document.getElementById("adminUser").value = "";
+}
+
+// ─── LOAD POSTS ───
+function loadPosts() {
+  var raw = getPosts();
+  allPosts = [];
+  Object.keys(raw).forEach(function(k) {
+    allPosts.push(Object.assign({ id: k }, raw[k]));
+  });
+  allPosts.sort(function(a,b){ return b.timestamp - a.timestamp; });
+  renderPosts();
+}
+
+// ─── SUBMIT POST ───
+function doSubmit() {
+  var text = document.getElementById("postInput").value.trim();
+  if (!text||!currentUser) return;
+  var posts = getPosts();
+  var id    = genId();
+  posts[id] = { username: currentUser, body: text, timestamp: Date.now() };
+  savePosts(posts);
+  document.getElementById("postInput").value = "";
+  updateCharCount();
+  loadPosts();
+  showDialog("▶ POST PUBLISHED!");
+}
+
+// ─── DELETE POST ───
+function doDeletePost(postId) {
+  var posts = getPosts();
+  if (!posts[postId]) return;
+  var owner = posts[postId].username;
+  if (!isAdmin && owner !== currentUser) return;
+  delete posts[postId];
+  savePosts(posts);
+  showDialog("▶ POST DELETED.");
+  loadPosts();
+}
+
+// ─── WARN ───
+function openWarnModal(username) {
+  warnTarget = username;
+  document.getElementById("warnTargetInfo").textContent = "▶ TARGET: " + username.toUpperCase();
+  document.getElementById("warnReason").value = "";
+  document.getElementById("warnModal").classList.add("active");
+}
+var warnTarget = null;
+function closeWarnModal() {
+  warnTarget = null;
+  document.getElementById("warnModal").classList.remove("active");
+}
+function doWarn() {
+  if (!warnTarget||!isAdmin) return;
+  var reason = document.getElementById("warnReason").value.trim();
+  if (!reason) { showDialog("! ENTER A REASON."); return; }
+
+  var users    = getUsers();
+  var key      = safeKey(warnTarget);
+  if (!users[key]) { showDialog("! USER NOT FOUND."); closeWarnModal(); return; }
+
+  var newCount = (users[key].warnings || 0) + 1;
+  users[key].warnings = newCount;
+
+  if (newCount >= MAX_WARNINGS) {
+    users[key].banned = true;
+    saveUsers(users);
+    // Delete all their posts
+    var posts = getPosts();
+    Object.keys(posts).forEach(function(k) {
+      if (posts[k].username === warnTarget) delete posts[k];
+    });
+    savePosts(posts);
+    showDialog("⚠ " + warnTarget.toUpperCase() + " BANNED! (3/3 WARNINGS)");
+    loadPosts();
+  } else {
+    saveUsers(users);
+    showDialog("⚠ WARNING " + newCount + "/3 → " + warnTarget.toUpperCase());
+  }
+  closeWarnModal();
+}
+
+// ─── RENDER ───
+var avatarColors = ["#1a6b4a","#2876c8","#0fa37f","#1b4e7a","#2e9e72","#1a5c8a","#147a5e","#225588","#0e8c6a","#1d6994"];
+function getColor(u) {
+  var h=0; for(var i=0;i<u.length;i++) h=(h*31+u.charCodeAt(i))&0xffffffff;
+  return avatarColors[Math.abs(h)%avatarColors.length];
+}
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function timeAgo(ts) {
+  var d=(Date.now()-ts)/1000;
+  if(d<60)    return "JUST NOW";
+  if(d<3600)  return Math.floor(d/60)+"M AGO";
+  if(d<86400) return Math.floor(d/3600)+"H AGO";
+  if(d<604800)return Math.floor(d/86400)+"D AGO";
+  return new Date(ts).toLocaleDateString();
+}
+function renderPosts() {
+  var container = document.getElementById("postsContainer");
+  var posts = filterUser ? allPosts.filter(function(p){return p.username===filterUser;}) : allPosts;
+  if (!posts.length) {
+    container.innerHTML = "<div class='empty-state'><span class='empty-icon'>◻</span>" +
+      (filterUser?"NO POSTS FROM THIS USER.":"NO POSTS YET. BE THE FIRST!") + "</div>";
+    return;
+  }
+  container.innerHTML = posts.map(function(post) {
+    var canDelete = currentUser && (isAdmin || post.username===currentUser);
+    var canWarn   = isAdmin && currentUser && post.username!==currentUser;
+    var actions   = "";
+    if (canDelete) actions += ["<button class=\"px-btn px-btn-red\" style=\"font-size:0.35rem;padding:3px 8px\" data-pid=\"", post.id, "\" onclick=\"doDeletePost(this.dataset.pid)\">DEL</button>"].join("");
+    if (canWarn)   actions += ["<button class=\"px-btn px-btn-gold\" style=\"font-size:0.35rem;padding:3px 8px\" data-usr=\"", esc(post.username), "\" onclick=\"openWarnModal(this.dataset.usr)\">WARN</button>"].join("");
+    return "<div class='post-card'>" +
+      "<div class='post-header'>" +
+        "<div class='post-avatar' style='background:"+getColor(post.username)+"'>"+esc(post.username).slice(0,2).toUpperCase()+"</div>" +
+        "<span class='post-username' data-user='"+esc(post.username)+"'>"+esc(post.username)+"</span>" +
+        "<span class='post-timestamp'>"+timeAgo(post.timestamp)+"</span>" +
+      "</div>" +
+      "<div class='post-body-wrap'><div class='post-body'>"+esc(post.body)+"</div></div>" +
+      (actions?"<div class='post-footer'><div class='post-actions'>"+actions+"</div></div>":"") +
+    "</div>";
+  }).join("");
+  container.querySelectorAll(".post-username").forEach(function(el) {
+    el.addEventListener("click", function(){ viewUser(el.dataset.user); });
+  });
+}
+
+// ─── FILTER ───
+function viewUser(u) {
+  filterUser = u;
+  document.getElementById("clearFilterBtn").style.display = "inline-block";
+  document.getElementById("myPostsBtn").classList.toggle("active", u===currentUser);
+  document.getElementById("feedTitle").textContent = u===currentUser ? "▶ MY POSTS" : "▶ POSTS BY "+u.toUpperCase();
+  renderPosts();
+}
+function doToggleMine() { filterUser===currentUser ? doClearFilter() : viewUser(currentUser); }
+function doClearFilter() {
+  filterUser = null;
+  document.getElementById("clearFilterBtn").style.display = "none";
+  document.getElementById("myPostsBtn").classList.remove("active");
+  document.getElementById("feedTitle").textContent = "▶ ALL POSTS";
+  renderPosts();
+}
+
+// ─── CHAR COUNT ───
+function updateCharCount() {
+  document.getElementById("charCount").textContent = document.getElementById("postInput").value.length+"/280";
+}
+document.getElementById("postInput").addEventListener("input", updateCharCount);
+
+// ─── DIALOG ───
+var dialogTimeout;
+function showDialog(msg) {
+  var box = document.getElementById("dialogBox");
+  box.textContent = msg; box.classList.add("show");
+  clearTimeout(dialogTimeout);
+  dialogTimeout = setTimeout(function(){ box.classList.remove("show"); }, 3200);
+}
+
+// ─── KEYBOARD ───
+document.getElementById("loginPass").addEventListener("keydown",     function(e){if(e.key==="Enter")doLogin();});
+document.getElementById("loginUser").addEventListener("keydown",     function(e){if(e.key==="Enter")doLogin();});
+document.getElementById("signupConfirm").addEventListener("keydown", function(e){if(e.key==="Enter")doSignup();});
+document.getElementById("adminPass").addEventListener("keydown",     function(e){if(e.key==="Enter")doAdminPass();});
+document.getElementById("adminUser").addEventListener("keydown",     function(e){if(e.key==="Enter")doAdminLogin();});
+document.getElementById("warnModal").addEventListener("click",       function(e){if(e.target===this)closeWarnModal();});
+
+// ─── START ───
+dbLog("Engine: localStorage (offline mode)");
+loadPosts();
+</script>
+</body>
+</html>
